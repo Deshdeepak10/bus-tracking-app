@@ -1,0 +1,648 @@
+{% extends "base.html" %}
+
+{% block title %}Home - Real-Time Bus Tracking System{% endblock %}
+
+{% block extra_css %}
+<style>
+    #map {
+        height: 100%;
+        width: 100%;
+        border-radius: 10px;
+    }
+    .route-selector {
+        background-color: #1e1e1e;
+        border-radius: 10px;
+        padding: 20px;
+        box-shadow: 0 4px 20px rgba(0,0,0,0.5);
+        border: 1px solid #333;
+    }
+    .route-selector .card-title {
+        color: #fff;
+    }
+    .route-selector .card-text {
+        color: #ccc;
+    }
+    .bus-list-container {
+        max-height: 70vh;
+        overflow-y: auto;
+    }
+    .map-controls {
+        background-color: #1e1e1e;
+        border-radius: 10px;
+        padding: 15px;
+        margin-bottom: 20px;
+        box-shadow: 0 4px 20px rgba(0,0,0,0.5);
+        border: 1px solid #333;
+    }
+    .status-indicator {
+        display: inline-block;
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        margin-right: 5px;
+    }
+    .status-active {
+        background-color: #28a745;
+    }
+    .status-inactive {
+        background-color: #dc3545;
+    }
+    
+    /* Star Rating Styles */
+    .star-rating {
+        display: flex;
+        flex-direction: row-reverse;
+        justify-content: flex-end;
+    }
+    
+    .star-rating input[type="radio"] {
+        display: none;
+    }
+    
+    .star-rating label {
+        font-size: 2rem;
+        color: #ddd;
+        cursor: pointer;
+        transition: color 0.2s ease;
+    }
+    
+    .star-rating label:hover,
+    .star-rating label:hover ~ label,
+    .star-rating input[type="radio"]:checked ~ label {
+        color: #ffc107;
+    }
+    
+    .star-rating input[type="radio"]:checked + label,
+    .star-rating input[type="radio"]:checked + label ~ label {
+        color: #ffc107;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-12">
+        <h1 class="mb-4"><i class="fas fa-map-marked-alt"></i> Live Bus Tracking</h1>
+    </div>
+</div>
+
+<div class="row mb-4">
+    <div class="col-md-12">
+        <div class="route-selector">
+            <div class="row align-items-center">
+                <div class="col-md-6">
+                    <h5 class="card-title">Select a Route</h5>
+                    <p class="card-text">Choose a bus route to view live tracking information</p>
+                </div>
+                <div class="col-md-6">
+                    <div class="input-group">
+                        <select class="form-select" id="routeSelector">
+                            <option value="">Select a route...</option>
+                        </select>
+                        <button class="btn btn-primary" type="button" id="trackRouteBtn">
+                            <i class="fas fa-search"></i> Track Route
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Trip Planning Section -->
+<div class="row mb-4">
+    <div class="col-md-12">
+        <div class="route-selector">
+            <div class="row align-items-center">
+                <div class="col-md-6">
+                    <h5 class="card-title"><i class="fas fa-route"></i> Plan Your Trip</h5>
+                    <p class="card-text">Schedule your journey and get real-time updates</p>
+                </div>
+                <div class="col-md-6 text-end">
+                    <button class="btn btn-success" type="button" data-bs-toggle="modal" data-bs-target="#planTripModal">
+                        <i class="fas fa-calendar-plus"></i> Plan Trip
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-8">
+        <div class="map-container">
+            <div id="map"></div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="sidebar p-3 bus-list-container">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h4><i class="fas fa-bus"></i> Active Buses</h4>
+                <span class="badge bg-primary" id="busCount">0</span>
+            </div>
+            <div id="busList">
+                <p class="text-muted">Select a route to see active buses</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row mt-4">
+    <div class="col-md-12">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-info-circle"></i> How to Use</h5>
+            </div>
+            <div class="card-body">
+                <ol>
+                    <li>Select a bus route from the dropdown menu</li>
+                    <li>Click "Track Route" to view live bus locations</li>
+                    <li>Watch buses move in real-time on the map</li>
+                    <li>View bus details in the sidebar</li>
+                </ol>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Feedback Section -->
+<div class="row mt-4">
+    <div class="col-md-12">
+        <div class="card route-selector">
+            <div class="card-header">
+                <h5><i class="fas fa-comment-dots"></i> Provide Feedback</h5>
+            </div>
+            <div class="card-body">
+                <form id="feedbackForm">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="passengerName" class="form-label">Your Name (Optional)</label>
+                                <input type="text" class="form-control" id="passengerName" placeholder="Enter your name">
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="passengerEmail" class="form-label">Email (Optional)</label>
+                                <input type="email" class="form-control" id="passengerEmail" placeholder="Enter your email">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label for="feedbackSubject" class="form-label">Subject</label>
+                        <input type="text" class="form-control" id="feedbackSubject" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="feedbackContent" class="form-label">Feedback</label>
+                        <textarea class="form-control" id="feedbackContent" rows="4" required></textarea>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Rating</label>
+                        <div class="star-rating">
+                            <input type="radio" id="star5" name="rating" value="5" />
+                            <label for="star5" title="5 stars">&#9733;</label>
+                            <input type="radio" id="star4" name="rating" value="4" />
+                            <label for="star4" title="4 stars">&#9733;</label>
+                            <input type="radio" id="star3" name="rating" value="3" />
+                            <label for="star3" title="3 stars">&#9733;</label>
+                            <input type="radio" id="star2" name="rating" value="2" />
+                            <label for="star2" title="2 stars">&#9733;</label>
+                            <input type="radio" id="star1" name="rating" value="1" />
+                            <label for="star1" title="1 star">&#9733;</label>
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-paper-plane"></i> Submit Feedback
+                    </button>
+                </form>
+                <div id="feedbackSuccess" class="alert alert-success mt-3" style="display: none;">
+                    Thank you for your feedback!
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Plan Trip Modal -->
+<div class="modal fade" id="planTripModal" tabindex="-1" aria-labelledby="planTripModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="planTripModalLabel">Plan Your Trip</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <form id="planTripForm">
+                    <div class="mb-3">
+                        <label for="tripRoute" class="form-label">Select Route</label>
+                        <select class="form-select" id="tripRoute" required>
+                            <option value="">Choose a route...</option>
+                            <!-- Routes will be loaded here -->
+                        </select>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="startStop" class="form-label">Start Stop</label>
+                                <input type="text" class="form-control" id="startStop" placeholder="Enter start stop" required>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="endStop" class="form-label">End Stop</label>
+                                <input type="text" class="form-control" id="endStop" placeholder="Enter end stop" required>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label for="tripDateTime" class="form-label">Date & Time</label>
+                        <input type="datetime-local" class="form-control" id="tripDateTime" required>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-success" id="saveTripBtn">Save Trip</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Notifications Panel -->
+<div class="modal fade" id="notificationsModal" tabindex="-1" aria-labelledby="notificationsModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="notificationsModalLabel">Notifications</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div class="list-group" id="notificationsList">
+                    <!-- Notifications will be loaded here -->
+                    <div class="list-group-item">
+                        <div class="d-flex justify-content-between">
+                            <h6 class="mb-1">No notifications</h6>
+                        </div>
+                        <p class="mb-1">You don't have any notifications at the moment.</p>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<!-- Load Leaflet for OpenStreetMap -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.socket.io/4.0.0/socket.io.min.js"></script>
+<script>
+    let map;
+    let markers = {};
+    let socket;
+
+    // Initialize the map
+    function initMap() {
+        // Default center (Ghaziabad, UP, India)
+        const defaultCenter = [28.6692, 77.4538];
+        
+        // Create map using Leaflet
+        map = L.map('map').setView(defaultCenter, 12);
+        
+        // Add OpenStreetMap tiles
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+        }).addTo(map);
+        
+        // Load routes
+        loadRoutes();
+        
+        // Initialize WebSocket connection
+        initializeWebSocket();
+    }
+
+    // Load available routes
+    function loadRoutes() {
+        fetch('/api/routes')
+            .then(response => response.json())
+            .then(routes => {
+                const selector = document.getElementById('routeSelector');
+                routes.forEach(route => {
+                    const option = document.createElement('option');
+                    option.value = route.id;
+                    option.textContent = `${route.route_number} - ${route.name}`;
+                    selector.appendChild(option);
+                });
+            });
+    }
+
+    // Track selected route
+    document.getElementById('trackRouteBtn').addEventListener('click', function() {
+        const routeId = document.getElementById('routeSelector').value;
+        if (routeId) {
+            trackBusesOnRoute(routeId);
+        }
+    });
+
+    // Track buses on a specific route
+    function trackBusesOnRoute(routeId) {
+        fetch(`/api/route/${routeId}/buses`)
+            .then(response => response.json())
+            .then(buses => {
+                // Clear existing markers
+                Object.values(markers).forEach(marker => map.removeLayer(marker));
+                markers = {};
+                
+                // Update bus list
+                updateBusList(buses);
+                
+                // Add markers for each bus
+                buses.forEach(bus => {
+                    if (bus.latitude && bus.longitude) {
+                        addBusMarker(bus);
+                    }
+                });
+            });
+    }
+
+    // Add a marker for a bus
+    function addBusMarker(bus) {
+        const position = [bus.latitude, bus.longitude];
+        
+        // Create or update marker
+        if (markers[bus.id]) {
+            markers[bus.id].setLatLng(position);
+        } else {
+            const marker = L.marker(position).addTo(map);
+            marker.bindPopup(`
+                <div>
+                    <h6><i class="fas fa-bus"></i> Bus ${bus.bus_id}</h6>
+                    <p><strong>Driver:</strong> ${bus.driver_name}</p>
+                    <p><strong>Occupancy:</strong> ${bus.current_occupancy}/${bus.capacity}</p>
+                    <p><strong>Status:</strong> <span class="status-indicator status-active"></span> In Service</p>
+                    <button class="btn btn-sm btn-primary" onclick="getBusArrivalTime(${bus.id})">
+                        <i class="fas fa-clock"></i> Arrival Time
+                    </button>
+                </div>
+            `);
+            
+            markers[bus.id] = marker;
+        }
+    }
+
+    // Update the bus list in the sidebar
+    function updateBusList(buses) {
+        const busListElement = document.getElementById('busList');
+        const busCountElement = document.getElementById('busCount');
+        
+        busCountElement.textContent = buses.length;
+        
+        if (buses.length === 0) {
+            busListElement.innerHTML = '<p class="text-muted">No active buses on this route</p>';
+            return;
+        }
+        
+        let html = '';
+        buses.forEach(bus => {
+            const occupancyPercentage = Math.round((bus.current_occupancy / bus.capacity) * 100);
+            let occupancyClass = 'bg-success';
+            if (occupancyPercentage > 80) {
+                occupancyClass = 'bg-danger';
+            } else if (occupancyPercentage > 50) {
+                occupancyClass = 'bg-warning';
+            }
+            
+            // Calculate available seats
+            const availableSeats = bus.capacity - bus.current_occupancy;
+            let seatAvailabilityClass = 'text-success';
+            if (availableSeats < 5) {
+                seatAvailabilityClass = 'text-warning';
+            }
+            if (availableSeats === 0) {
+                seatAvailabilityClass = 'text-danger';
+            }
+            
+            html += `
+                <div class="card bus-card mb-3">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <h5 class="card-title mb-0">
+                                <i class="fas fa-bus"></i> Bus ${bus.bus_id}
+                            </h5>
+                            <span class="badge ${occupancyClass}">${occupancyPercentage}% Full</span>
+                        </div>
+                        <hr>
+                        <p class="card-text mb-2">
+                            <strong>Driver:</strong> ${bus.driver_name}<br>
+                            <strong>Occupancy:</strong> ${bus.current_occupancy}/${bus.capacity}<br>
+                            <strong>Available Seats:</strong> <span class="${seatAvailabilityClass}">${availableSeats}</span><br>
+                            <strong>Status:</strong> <span class="status-indicator status-active"></span> In Service
+                        </p>
+                        <div class="d-flex justify-content-between">
+                            <div class="progress flex-grow-1 me-2" style="height: 10px;">
+                                <div class="progress-bar ${occupancyClass}" role="progressbar" style="width: ${occupancyPercentage}%" aria-valuenow="${occupancyPercentage}" aria-valuemin="0" aria-valuemax="100"></div>
+                            </div>
+                            <button class="btn btn-sm btn-primary" onclick="getBusArrivalTime(${bus.id})">
+                                <i class="fas fa-clock"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `;
+        });
+        
+        busListElement.innerHTML = html;
+    }
+
+    // Initialize WebSocket connection
+    function initializeWebSocket() {
+        socket = io();
+        
+        socket.on('connect', function() {
+            console.log('Connected to WebSocket');
+        });
+        
+        socket.on('bus_location_update', function(data) {
+            // Update marker position if it exists
+            if (markers[data.bus_id]) {
+                const newPosition = [data.latitude, data.longitude];
+                markers[data.bus_id].setLatLng(newPosition);
+            }
+        });
+        
+        socket.on('disconnect', function() {
+            console.log('Disconnected from WebSocket');
+        });
+    }
+
+    // Initialize map when page loads
+    document.addEventListener('DOMContentLoaded', function() {
+        initMap();
+    });
+
+    // Handle feedback form submission
+    document.getElementById('feedbackForm').addEventListener('submit', function(e) {
+        e.preventDefault();
+        
+        const formData = {
+            passenger_name: document.getElementById('passengerName').value,
+            email: document.getElementById('passengerEmail').value,
+            subject: document.getElementById('feedbackSubject').value,
+            content: document.getElementById('feedbackContent').value,
+            rating: document.querySelector('input[name="rating"]:checked')?.value
+        };
+        
+        // In a real implementation, this would send the feedback to the server
+        // fetch('/api/feedback', {
+        //     method: 'POST',
+        //     headers: {
+        //         'Content-Type': 'application/json'
+        //     },
+        //     body: JSON.stringify(formData)
+        // })
+        // .then(response => response.json())
+        // .then(result => {
+        //     if (result.success) {
+        //         document.getElementById('feedbackForm').reset();
+        //         document.getElementById('feedbackSuccess').style.display = 'block';
+        //         setTimeout(() => {
+        //             document.getElementById('feedbackSuccess').style.display = 'none';
+        //         }, 3000);
+        //     }
+        // });
+        
+        // For demo purposes, just show success message
+        document.getElementById('feedbackForm').reset();
+        document.getElementById('feedbackSuccess').style.display = 'block';
+        setTimeout(() => {
+            document.getElementById('feedbackSuccess').style.display = 'none';
+        }, 3000);
+    });
+
+    // Initialize trip planning form
+    document.addEventListener('DOMContentLoaded', function() {
+        // Set default datetime to 30 minutes from now
+        const now = new Date();
+        now.setMinutes(now.getMinutes() + 30);
+        const formattedDateTime = now.toISOString().slice(0, 16);
+        document.getElementById('tripDateTime').value = formattedDateTime;
+        
+        // Load routes for trip planning
+        loadRoutesForTripPlanning();
+    });
+
+    // Load routes for trip planning
+    function loadRoutesForTripPlanning() {
+        fetch('/api/routes')
+            .then(response => response.json())
+            .then(routes => {
+                const selector = document.getElementById('tripRoute');
+                routes.forEach(route => {
+                    const option = document.createElement('option');
+                    option.value = route.id;
+                    option.textContent = `${route.route_number} - ${route.name}`;
+                    selector.appendChild(option);
+                });
+            });
+    }
+
+    // Save trip
+    document.getElementById('saveTripBtn').addEventListener('click', function() {
+        const routeId = document.getElementById('tripRoute').value;
+        const startStop = document.getElementById('startStop').value;
+        const endStop = document.getElementById('endStop').value;
+        const scheduledTime = document.getElementById('tripDateTime').value;
+        
+        if (!routeId || !startStop || !endStop || !scheduledTime) {
+            alert('Please fill in all fields');
+            return;
+        }
+        
+        // In a real implementation, this would save the trip to the server
+        // fetch('/api/trips', {
+        //     method: 'POST',
+        //     headers: {
+        //         'Content-Type': 'application/json'
+        //     },
+        //     body: JSON.stringify({
+        //         passenger_id: 'passenger_123', // In a real app, this would be the actual passenger ID
+        //         route_id: routeId,
+        //         start_stop: startStop,
+        //         end_stop: endStop,
+        //         scheduled_time: scheduledTime
+        //     })
+        // })
+        // .then(response => response.json())
+        // .then(result => {
+        //     if (result.success) {
+        //         bootstrap.Modal.getInstance(document.getElementById('planTripModal')).hide();
+        //         document.getElementById('planTripForm').reset();
+        //         alert('Trip planned successfully!');
+        //     }
+        // });
+        
+        // For demo purposes, just show success message
+        bootstrap.Modal.getInstance(document.getElementById('planTripModal')).hide();
+        document.getElementById('planTripForm').reset();
+        alert('Trip planned successfully!');
+    });
+
+    // Show notifications (this would be called when the notifications icon is clicked)
+    function showNotifications() {
+        // In a real implementation, this would fetch notifications from the server
+        // fetch('/api/notifications?passenger_id=passenger_123')
+        //     .then(response => response.json())
+        //     .then(notifications => {
+        //         const notificationsList = document.getElementById('notificationsList');
+        //         notificationsList.innerHTML = '';
+        //         
+        //         if (notifications.length === 0) {
+        //             notificationsList.innerHTML = `
+        //                 <div class="list-group-item">
+        //                     <div class="d-flex justify-content-between">
+        //                         <h6 class="mb-1">No notifications</h6>
+        //                     </div>
+        //                     <p class="mb-1">You don't have any notifications at the moment.</p>
+        //                 </div>
+        //             `;
+        //         } else {
+        //             notifications.forEach(notification => {
+        //                 const item = document.createElement('div');
+        //                 item.className = 'list-group-item';
+        //                 item.innerHTML = `
+        //                     <div class="d-flex justify-content-between">
+        //                         <h6 class="mb-1">${notification.message}</h6>
+        //                         <small>${new Date(notification.created_at).toLocaleString()}</small>
+        //                     </div>
+        //                     <small class="text-muted">${notification.notification_type}</small>
+        //                 `;
+        //                 notificationsList.appendChild(item);
+        //             });
+        //         }
+        //     });
+        
+        // For demo purposes, just show the modal
+        const modal = new bootstrap.Modal(document.getElementById('notificationsModal'));
+        modal.show();
+    }
+
+    // Function to get bus arrival time prediction
+    function getBusArrivalTime(busId) {
+        // In a real implementation, this would fetch the prediction from the server
+        // fetch(`/api/bus/${busId}/arrival_time`)
+        //     .then(response => response.json())
+        //     .then(prediction => {
+        //         // Display the prediction to the user
+        //         alert(`Bus ${busId} is expected to arrive in ${prediction.minutes_until_arrival} minutes`);
+        //     });
+        
+        // For demo purposes, just show a random prediction
+        const minutes = Math.floor(Math.random() * 11) + 5; // Random between 5-15 minutes
+        alert(`Bus is expected to arrive in ${minutes} minutes`);
+    }
+</script>
+{% endblock %}

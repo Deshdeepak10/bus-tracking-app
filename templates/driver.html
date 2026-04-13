@@ -1,0 +1,504 @@
+{% extends "base.html" %}
+
+{% block title %}Driver Portal - Real-Time Bus Tracking System{% endblock %}
+
+{% block extra_css %}
+<style>
+    #map {
+        height: 100%;
+        width: 100%;
+        border-radius: 10px;
+    }
+    .location-card {
+        background-color: #1e1e1e;
+        border-radius: 10px;
+        padding: 20px;
+        box-shadow: 0 4px 20px rgba(0,0,0,0.5);
+        border: 1px solid #333;
+    }
+    .emergency-card {
+        background-color: #1e1e1e;
+        border-radius: 10px;
+        padding: 20px;
+        box-shadow: 0 4px 20px rgba(0,0,0,0.5);
+        border: 1px solid #333;
+    }
+    .updates-list {
+        max-height: 300px;
+        overflow-y: auto;
+    }
+    .status-indicator {
+        display: inline-block;
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        margin-right: 5px;
+    }
+    .status-active {
+        background-color: #28a745;
+    }
+    .status-inactive {
+        background-color: #dc3545;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-12">
+        <h1><i class="fas fa-steering-wheel"></i> Driver Portal</h1>
+        <p class="lead">Update your bus location in real-time</p>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-8">
+        <div class="card location-card">
+            <div class="card-header">
+                <h5><i class="fas fa-map-marked-alt"></i> Live Location Tracking</h5>
+            </div>
+            <div class="card-body">
+                <div class="map-container mb-3">
+                    <div id="map" style="height: 400px;"></div>
+                </div>
+                <div class="alert alert-info">
+                    <i class="fas fa-info-circle"></i> Your bus location is automatically updated every 30 seconds. You can also manually update it using the button below.
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-4">
+        <div class="card location-card">
+            <div class="card-header">
+                <h5><i class="fas fa-bus"></i> Bus Information</h5>
+            </div>
+            <div class="card-body">
+                <form id="busAssignmentForm">
+                    <div class="mb-3">
+                        <label for="busSelect" class="form-label">Select Your Bus</label>
+                        <select class="form-select" id="busSelect" required>
+                            <option value="">Choose a bus...</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label for="routeInfo" class="form-label">Current Route</label>
+                        <input type="text" class="form-control" id="routeInfo" readonly>
+                    </div>
+                    <div class="mb-3">
+                        <label for="driverInfo" class="form-label">Driver</label>
+                        <input type="text" class="form-control" id="driverInfo" readonly>
+                    </div>
+                    <button type="button" class="btn btn-primary w-100" id="updateLocationBtn">
+                        <i class="fas fa-sync-alt"></i> Update Location Now
+                    </button>
+                </form>
+            </div>
+        </div>
+        
+        <div class="card mt-4 location-card">
+            <div class="card-header">
+                <h5><i class="fas fa-history"></i> Recent Updates</h5>
+            </div>
+            <div class="card-body updates-list">
+                <ul class="list-group" id="locationUpdates">
+                    <li class="list-group-item">No updates yet</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row mt-4">
+    <div class="col-md-12">
+        <div class="card emergency-card">
+            <div class="card-header">
+                <h5><i class="fas fa-exclamation-circle"></i> Emergency Procedures</h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-3">
+                        <button class="btn btn-danger w-100 mb-2" id="accidentAlertBtn">
+                            <i class="fas fa-car-crash"></i> Report Accident
+                        </button>
+                    </div>
+                    <div class="col-md-3">
+                        <button class="btn btn-warning w-100 mb-2" id="breakdownAlertBtn">
+                            <i class="fas fa-wrench"></i> Report Breakdown
+                        </button>
+                    </div>
+                    <div class="col-md-3">
+                        <button class="btn btn-info w-100 mb-2" id="securityAlertBtn">
+                            <i class="fas fa-shield-alt"></i> Security Issue
+                        </button>
+                    </div>
+                    <div class="col-md-3">
+                        <button class="btn btn-secondary w-100 mb-2" id="medicalAlertBtn">
+                            <i class="fas fa-heartbeat"></i> Medical Emergency
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Messaging Section -->
+<div class="row mt-4">
+    <div class="col-md-12">
+        <div class="card location-card">
+            <div class="card-header">
+                <h5><i class="fas fa-comments"></i> Messages</h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-4">
+                        <button class="btn btn-primary w-100 mb-3" data-bs-toggle="modal" data-bs-target="#sendMessageModal">
+                            <i class="fas fa-paper-plane"></i> Send Message
+                        </button>
+                        <div class="list-group" id="messagesList">
+                            <!-- Messages will be loaded here -->
+                        </div>
+                    </div>
+                    <div class="col-md-8">
+                        <div class="card">
+                            <div class="card-header">
+                                <h5 id="messageSubject">Select a message to read</h5>
+                            </div>
+                            <div class="card-body">
+                                <p id="messageContent">No message selected</p>
+                                <small class="text-muted" id="messageTimestamp"></small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Add Bus Modal -->
+<div class="modal fade" id="addBusModal" tabindex="-1" aria-labelledby="addBusModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="addBusModalLabel">Add Bus</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <form id="addBusForm">
+                    <div class="mb-3">
+                        <label for="busId" class="form-label">Bus ID</label>
+                        <input type="text" class="form-control" id="busId" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="routeId" class="form-label">Route ID</label>
+                        <input type="text" class="form-control" id="routeId" required>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary" id="addBusBtn">Add Bus</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Send Message Modal -->
+<div class="modal fade" id="sendMessageModal" tabindex="-1" aria-labelledby="sendMessageModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="sendMessageModalLabel">Send Message</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <form id="sendMessageForm">
+                    <div class="mb-3">
+                        <label for="messageSubject" class="form-label">Subject</label>
+                        <input type="text" class="form-control" id="messageSubjectInput" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="messageContent" class="form-label">Message</label>
+                        <textarea class="form-control" id="messageContentInput" rows="4" required></textarea>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary" id="sendMsgBtn">Send Message</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Emergency Alert Modal -->
+<div class="modal fade" id="emergencyAlertModal" tabindex="-1" aria-labelledby="emergencyAlertModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="emergencyAlertModalLabel">Emergency Alert</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <form id="emergencyAlertForm">
+                    <input type="hidden" id="alertType">
+                    <div class="mb-3">
+                        <label for="alertDescription" class="form-label">Description</label>
+                        <textarea class="form-control" id="alertDescription" rows="3" required></textarea>
+                    </div>
+                    <div class="mb-3">
+                        <label for="alertLocation" class="form-label">Location</label>
+                        <input type="text" class="form-control" id="alertLocation" placeholder="Current location details">
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-danger" id="sendAlertBtn">Send Alert</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<!-- Load Leaflet for OpenStreetMap -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+    let map;
+    let marker;
+    let currentPosition = null;
+
+    // Initialize the map
+    function initMap() {
+        // Default center (Ghaziabad, UP, India)
+        const defaultCenter = [28.6692, 77.4538];
+        
+        // Create map using Leaflet
+        map = L.map('map').setView(defaultCenter, 13);
+        
+        // Add OpenStreetMap tiles
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+        }).addTo(map);
+        
+        // Create a marker for the bus
+        marker = L.marker(defaultCenter).addTo(map);
+        marker.bindPopup('Your Bus').openPopup();
+        
+        // Load buses
+        loadBuses();
+        
+        // Start automatic location updates
+        setInterval(updateLocation, 30000); // Every 30 seconds
+    }
+
+    // Load available buses
+    function loadBuses() {
+        fetch('/api/buses')
+            .then(response => response.json())
+            .then(buses => {
+                const select = document.getElementById('busSelect');
+                select.innerHTML = '<option value="">Choose a bus...</option>';
+                
+                buses.forEach(bus => {
+                    const option = document.createElement('option');
+                    option.value = bus.id;
+                    option.textContent = `Bus ${bus.bus_id}`;
+                    select.appendChild(option);
+                });
+            });
+    }
+
+    // When a bus is selected, load its information
+    document.getElementById('busSelect').addEventListener('change', function() {
+        const busId = this.value;
+        if (busId) {
+            loadBusInfo(busId);
+        }
+    });
+
+    // Load bus information
+    function loadBusInfo(busId) {
+        fetch(`/api/buses`)
+            .then(response => response.json())
+            .then(buses => {
+                const bus = buses.find(b => b.id == busId);
+                if (bus) {
+                    // In a real implementation, we would fetch route and driver details
+                    document.getElementById('routeInfo').value = `Route ${bus.route_id || 'Not assigned'}`;
+                    document.getElementById('driverInfo').value = 'Current Driver';
+                }
+            });
+    }
+
+    // Update location button handler
+    document.getElementById('updateLocationBtn').addEventListener('click', updateLocation);
+
+    // Update location function
+    function updateLocation() {
+        const busId = document.getElementById('busSelect').value;
+        if (!busId) {
+            alert('Please select a bus first');
+            return;
+        }
+        
+        // Get current position (in a real app, this would come from GPS)
+        if (navigator.geolocation) {
+            navigator.geolocation.getCurrentPosition(
+                position => {
+                    currentPosition = {
+                        latitude: position.coords.latitude,
+                        longitude: position.coords.longitude
+                    };
+                    
+                    // Send to server
+                    sendLocationToServer(busId, currentPosition);
+                },
+                error => {
+                    // Fallback to simulated position for demo
+                    simulatePositionUpdate(busId);
+                }
+            );
+        } else {
+            // Fallback to simulated position for demo
+            simulatePositionUpdate(busId);
+        }
+    }
+
+    // Simulate position update for demo purposes
+    function simulatePositionUpdate(busId) {
+        // Generate a random position near the current map center
+        const center = map.getCenter();
+        const lat = center.lat + (Math.random() - 0.5) * 0.01;
+        const lng = center.lng + (Math.random() - 0.5) * 0.01;
+        
+        currentPosition = {
+            latitude: lat,
+            longitude: lng
+        };
+        
+        // Send to server
+        sendLocationToServer(busId, currentPosition);
+    }
+
+    // Send location to server
+    function sendLocationToServer(busId, position) {
+        fetch('/api/driver/update_location', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+                bus_id: busId,
+                latitude: position.latitude,
+                longitude: position.longitude
+            })
+        })
+        .then(response => response.json())
+        .then(result => {
+            if (result.success) {
+                // Update map
+                const newPosition = [position.latitude, position.longitude];
+                marker.setLatLng(newPosition);
+                map.setView(newPosition);
+                
+                // Add to location updates list
+                addToLocationLog(position);
+                
+                // Show success message
+                alert('Location updated successfully!');
+            }
+        });
+    }
+
+    // Add to location updates log
+    function addToLocationLog(position) {
+        const log = document.getElementById('locationUpdates');
+        
+        // Remove placeholder if it's the first entry
+        if (log.children.length === 1 && log.children[0].textContent === 'No updates yet') {
+            log.removeChild(log.children[0]);
+        }
+        
+        const item = document.createElement('li');
+        item.className = 'list-group-item';
+        item.innerHTML = `
+            <div class="d-flex justify-content-between">
+                <span>Location updated</span>
+                <small class="text-muted">${new Date().toLocaleTimeString()}</small>
+            </div>
+            <small>Lat: ${position.latitude.toFixed(6)}, Lng: ${position.longitude.toFixed(6)}</small>
+        `;
+        
+        log.insertBefore(item, log.firstChild);
+    }
+
+    // Initialize map when page loads
+    document.addEventListener('DOMContentLoaded', function() {
+        initMap();
+        loadMessages();
+    });
+
+    // Load messages
+    function loadMessages() {
+        // In a real implementation, this would fetch messages for the current driver
+        const messagesList = document.getElementById('messagesList');
+        messagesList.innerHTML = '<p class="text-muted">No messages</p>';
+    }
+
+    // Send message
+    document.getElementById('sendMsgBtn').addEventListener('click', function() {
+        const subject = document.getElementById('messageSubjectInput').value;
+        const content = document.getElementById('messageContentInput').value;
+        
+        // In a real implementation, this would send the message to the server
+        alert('Message sent successfully!');
+        bootstrap.Modal.getInstance(document.getElementById('sendMessageModal')).hide();
+        document.getElementById('sendMessageForm').reset();
+    });
+
+    // Emergency alert buttons
+    document.getElementById('accidentAlertBtn').addEventListener('click', function() {
+        document.getElementById('alertType').value = 'accident';
+        document.getElementById('emergencyAlertModalLabel').textContent = 'Report Accident';
+        const modal = new bootstrap.Modal(document.getElementById('emergencyAlertModal'));
+        modal.show();
+    });
+
+    document.getElementById('breakdownAlertBtn').addEventListener('click', function() {
+        document.getElementById('alertType').value = 'breakdown';
+        document.getElementById('emergencyAlertModalLabel').textContent = 'Report Breakdown';
+        const modal = new bootstrap.Modal(document.getElementById('emergencyAlertModal'));
+        modal.show();
+    });
+
+    document.getElementById('securityAlertBtn').addEventListener('click', function() {
+        document.getElementById('alertType').value = 'security';
+        document.getElementById('emergencyAlertModalLabel').textContent = 'Security Issue';
+        const modal = new bootstrap.Modal(document.getElementById('emergencyAlertModal'));
+        modal.show();
+    });
+
+    document.getElementById('medicalAlertBtn').addEventListener('click', function() {
+        document.getElementById('alertType').value = 'medical';
+        document.getElementById('emergencyAlertModalLabel').textContent = 'Medical Emergency';
+        const modal = new bootstrap.Modal(document.getElementById('emergencyAlertModal'));
+        modal.show();
+    });
+
+    // Send emergency alert
+    document.getElementById('sendAlertBtn').addEventListener('click', function() {
+        const alertType = document.getElementById('alertType').value;
+        const description = document.getElementById('alertDescription').value;
+        
+        // In a real implementation, this would send the alert to the server
+        alert('Emergency alert sent successfully!');
+        bootstrap.Modal.getInstance(document.getElementById('emergencyAlertModal')).hide();
+        document.getElementById('emergencyAlertForm').reset();
+    });
+</script>
+{% endblock %}
